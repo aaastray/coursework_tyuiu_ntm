@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+.pytest_cache/
+tessdata/
+var/
+*.sqlite*
+*.pyc
+~$*.docx
+.env
+
+# Материалы курсовой
+*.docx
+/docs/*.puml
+/docs/activity.png
+/docs/components.png
+/docs/use-cases.png
+/docs/testing.md
+/scripts/render-diagrams.ps1
