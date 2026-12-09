@@ -2,26 +2,452 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Модуль распознавания документов",
-    "version": "1.0.0"
+    "summary": "REST API для асинхронного распознавания PDF и изображений",
+    "description": "Загрузите документ, получите идентификатор задания и отслеживайте его статус. OCR выполняется фоновым worker. Результат, события, редакции и поиск доступны через API.",
+    "version": "2.0.0"
   },
   "paths": {
+    "/api/v1/ocr/documents": {
+      "post": {
+        "tags": [
+          "Документы"
+        ],
+        "summary": "Создать объект документа",
+        "description": "Создаёт постоянную карточку документа, в которую можно последовательно загружать новые версии.",
+        "operationId": "create_document",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Редакция успешно создана.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Документы"
+        ],
+        "summary": "Получить список документов",
+        "description": "Возвращает карточки документов и номер их последней существующей версии.",
+        "operationId": "list_documents",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentSummary"
+                  },
+                  "title": "Response List Documents"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/documents/{document_id}": {
+      "get": {
+        "tags": [
+          "Документы"
+        ],
+        "summary": "Получить документ и историю версий",
+        "description": "Возвращает карточку документа и доступные версии по возрастанию номера. Удалённые версии не занимают номера повторно.",
+        "operationId": "get_document",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/documents/{document_id}/versions": {
+      "post": {
+        "tags": [
+          "Версии документов"
+        ],
+        "summary": "Загрузить новую версию документа",
+        "description": "Прикрепляет файл к существующему объекту. Номер версии выделяется атомарно и никогда не используется повторно, даже после удаления версии.",
+        "operationId": "create_document_version",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_document_version"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Задание принято в очередь на обработку.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVersion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Документ не найден."
+          },
+          "413": {
+            "description": "Файл превышает допустимый размер или лимит обработки."
+          },
+          "415": {
+            "description": "Формат файла не поддерживается."
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/documents/{document_id}/versions/{version_no}": {
+      "get": {
+        "tags": [
+          "Версии документов"
+        ],
+        "summary": "Получить версию документа",
+        "description": "Возвращает метаданные версии, связанное OCR-задание и признак последней доступной версии.",
+        "operationId": "get_document_version",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "version_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Version No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVersion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Версии документов"
+        ],
+        "summary": "Удалить версию документа",
+        "description": "Удаляет файл, OCR-результат и редакции выбранной версии. Карточка документа и счётчик версий сохраняются.",
+        "operationId": "delete_document_version",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "version_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Version No"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Запрос выполнен успешно."
+          },
+          "404": {
+            "description": "Документ или версия не найдены."
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/documents/{document_id}/versions/{version_no}/pages": {
+      "get": {
+        "tags": [
+          "Версии документов"
+        ],
+        "summary": "Получить текст версии по страницам",
+        "description": "Возвращает распознанные страницы выбранной версии. До завершения OCR отвечает 409 RESULT_NOT_READY.",
+        "operationId": "get_document_version_pages",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "version_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Version No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Page"
+                  },
+                  "title": "Response Get Document Version Pages"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/documents/{document_id}/versions/{version_no}/source": {
+      "get": {
+        "tags": [
+          "Версии документов"
+        ],
+        "summary": "Скачать исходный файл версии",
+        "description": "Возвращает файл, загруженный в выбранную версию документа.",
+        "operationId": "get_document_version_source",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "version_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Version No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ocr/jobs": {
       "post": {
-        "summary": "Create Job",
+        "tags": [
+          "Задания"
+        ],
+        "summary": "Создать задание",
+        "description": "Сохраняет исходный PDF/PNG/JPEG и ставит распознавание в очередь. Возвращает HTTP 202, UUID и заголовок Location; результат будет готов позже.",
         "operationId": "create_job",
         "requestBody": {
+          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/Body_create_job"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
-          "201": {
-            "description": "Successful Response",
+          "202": {
+            "description": "Задание принято в очередь на обработку.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31,16 +457,75 @@
             }
           },
           "413": {
-            "description": "Превышен лимит"
+            "description": "Файл превышает допустимый размер или лимит обработки."
           },
           "415": {
-            "description": "Неподдерживаемый формат"
+            "description": "Формат файла не поддерживается."
           },
           "503": {
-            "description": "Движок недоступен"
+            "description": "Не удалось надёжно сохранить файл или задание."
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Задания"
+        ],
+        "summary": "Получить список заданий",
+        "description": "Возвращает задания, отсортированные по времени создания, с limit/offset пагинацией.",
+        "operationId": "list_jobs",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Job"
+                  },
+                  "title": "Response List Jobs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
             "content": {
               "application/json": {
                 "schema": {
@@ -54,7 +539,11 @@
     },
     "/api/v1/ocr/jobs/{id}": {
       "get": {
-        "summary": "Get Job",
+        "tags": [
+          "Задания"
+        ],
+        "summary": "Получить статус задания",
+        "description": "Возвращает актуальный статус: queued, processing, succeeded или failed.",
         "operationId": "get_job",
         "parameters": [
           {
@@ -70,7 +559,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "Запрос выполнен успешно.",
             "content": {
               "application/json": {
                 "schema": {
@@ -79,11 +568,8 @@
               }
             }
           },
-          "404": {
-            "description": "Задание отсутствует"
-          },
           "422": {
-            "description": "Validation Error",
+            "description": "Ошибка проверки входных данных.",
             "content": {
               "application/json": {
                 "schema": {
@@ -97,7 +583,11 @@
     },
     "/api/v1/ocr/jobs/{id}/pages": {
       "get": {
-        "summary": "Get Pages",
+        "tags": [
+          "Результаты"
+        ],
+        "summary": "Получить распознанные страницы",
+        "description": "Возвращает текст по страницам и способ его получения. Пока задание не завершилось успешно, возвращает 409 RESULT_NOT_READY.",
         "operationId": "get_pages",
         "parameters": [
           {
@@ -113,7 +603,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "Запрос выполнен успешно.",
             "content": {
               "application/json": {
                 "schema": {
@@ -126,14 +616,115 @@
               }
             }
           },
-          "404": {
-            "description": "Задание отсутствует"
-          },
-          "409": {
-            "description": "Результат недоступен"
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/jobs/{id}/source": {
+      "get": {
+        "tags": [
+          "Результаты"
+        ],
+        "summary": "Скачать исходный документ",
+        "description": "Возвращает сохранённый при создании задания файл.",
+        "operationId": "get_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/jobs/{id}/events": {
+      "get": {
+        "tags": [
+          "Задания"
+        ],
+        "summary": "Получить журнал событий",
+        "description": "Возвращает историю обработки в хронологическом порядке. Поддерживает limit и offset.",
+        "operationId": "get_events",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка проверки входных данных.",
             "content": {
               "application/json": {
                 "schema": {
@@ -147,7 +738,11 @@
     },
     "/api/v1/ocr/jobs/{id}/revisions": {
       "post": {
-        "summary": "Create Revision",
+        "tags": [
+          "Редакции"
+        ],
+        "summary": "Сохранить редакцию текста",
+        "description": "Сохраняет исправленный текст всех страниц отдельно от исходного результата. Номера страниц должны совпадать с исходными.",
         "operationId": "create_revision",
         "parameters": [
           {
@@ -173,7 +768,7 @@
         },
         "responses": {
           "201": {
-            "description": "Successful Response",
+            "description": "Редакция успешно создана.",
             "content": {
               "application/json": {
                 "schema": {
@@ -182,14 +777,48 @@
               }
             }
           },
-          "404": {
-            "description": "Задание отсутствует"
-          },
-          "409": {
-            "description": "Результат недоступен"
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Редакции"
+        ],
+        "summary": "Получить список редакций",
+        "description": "Возвращает сохранённые редакции задания, начиная с последней.",
+        "operationId": "list_revisions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Ошибка проверки входных данных.",
             "content": {
               "application/json": {
                 "schema": {
@@ -203,7 +832,11 @@
     },
     "/api/v1/ocr/jobs/{id}/revisions/{revision}": {
       "get": {
-        "summary": "Get Revision",
+        "tags": [
+          "Редакции"
+        ],
+        "summary": "Получить редакцию",
+        "description": "Возвращает сохранённую редакцию по UUID задания и UUID редакции.",
         "operationId": "get_revision",
         "parameters": [
           {
@@ -229,7 +862,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "Запрос выполнен успешно.",
             "content": {
               "application/json": {
                 "schema": {
@@ -238,11 +871,92 @@
               }
             }
           },
-          "404": {
-            "description": "Редакция отсутствует"
+          "422": {
+            "description": "Ошибка проверки входных данных.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ocr/search": {
+      "get": {
+        "tags": [
+          "Поиск"
+        ],
+        "summary": "Найти текст в документах",
+        "description": "Ищет по исходному распознанному тексту (original) либо по последней редакции с исходным текстом в качестве резерва (latest). Использует SQLite FTS5 без русской морфологии.",
+        "operationId": "search_documents",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "Поисковое выражение SQLite FTS5.",
+              "title": "Q"
+            },
+            "description": "Поисковое выражение SQLite FTS5."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "original",
+                "latest"
+              ],
+              "type": "string",
+              "description": "Область поиска: исходный текст или актуальная редакция.",
+              "default": "latest",
+              "title": "Scope"
+            },
+            "description": "Область поиска: исходный текст или актуальная редакция."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрос выполнен успешно.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Ошибка проверки входных данных.",
             "content": {
               "application/json": {
                 "schema": {
@@ -257,34 +971,70 @@
   },
   "components": {
     "schemas": {
-      "Body_create_job": {
+      "Body_create_document_version": {
         "properties": {
           "file": {
             "type": "string",
             "format": "binary",
-            "title": "File"
-          },
-          "version_id": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Version Id"
+            "title": "File",
+            "description": "Файл новой версии: PDF, PNG или JPEG."
           },
           "language": {
             "type": "string",
             "enum": [
+              "auto",
               "rus",
               "eng",
               "rus+eng"
             ],
             "title": "Language",
-            "default": "rus"
+            "description": "auto определяет язык; доступны принудительные rus, eng и rus+eng.",
+            "default": "auto"
           }
         },
         "type": "object",
         "required": [
-          "file",
-          "version_id"
+          "file"
+        ],
+        "title": "Body_create_document_version"
+      },
+      "Body_create_job": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File",
+            "description": "Файл PDF, PNG или JPEG (до 16 МиБ)."
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "Идентификатор версии документа. Если не указан или оставлен пустым, создаётся автоматически."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rus",
+              "eng",
+              "rus+eng"
+            ],
+            "title": "Language",
+            "description": "Язык документа: auto определяется автоматически; при необходимости можно задать rus, eng или rus+eng.",
+            "default": "auto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
         ],
         "title": "Body_create_job"
       },
@@ -306,7 +1056,275 @@
           "page_no",
           "text"
         ],
-        "title": "CorrectedPage"
+        "title": "Исправленная страница"
+      },
+      "DocumentDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "next_version_no": {
+            "type": "integer",
+            "title": "Next Version No"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "latest_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version No"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "next_version_no",
+          "created_at",
+          "latest_version_no",
+          "versions"
+        ],
+        "title": "Документ с историей версий"
+      },
+      "DocumentInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Название документа в каталоге."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Данные карточки документа"
+      },
+      "DocumentSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "next_version_no": {
+            "type": "integer",
+            "title": "Next Version No"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "latest_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "next_version_no",
+          "created_at",
+          "latest_version_no"
+        ],
+        "title": "Карточка документа"
+      },
+      "DocumentVersion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "version_id": {
+            "type": "string",
+            "title": "Version Id"
+          },
+          "original_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Filename"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rus",
+              "eng",
+              "rus+eng"
+            ],
+            "title": "Language"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "file_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Hash"
+          },
+          "file_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "is_latest": {
+            "type": "boolean",
+            "title": "Is Latest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "document_id",
+          "version_no",
+          "job_id",
+          "version_id",
+          "original_filename",
+          "language",
+          "status",
+          "page_count",
+          "error_code",
+          "file_hash",
+          "file_size",
+          "attempt_count",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "updated_at",
+          "is_latest"
+        ],
+        "title": "Версия документа"
       },
       "HTTPValidationError": {
         "properties": {
@@ -335,15 +1353,18 @@
           "language": {
             "type": "string",
             "enum": [
+              "auto",
               "rus",
               "eng",
               "rus+eng"
             ],
-            "title": "Language"
+            "title": "Language",
+            "description": "При auto после успешной обработки содержит определённый язык документа."
           },
           "status": {
             "type": "string",
             "enum": [
+              "queued",
               "processing",
               "succeeded",
               "failed"
@@ -368,6 +1389,77 @@
           "created_at": {
             "type": "string",
             "title": "Created At"
+          },
+          "original_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Filename"
+          },
+          "file_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Hash"
+          },
+          "file_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count",
+            "default": 0
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -380,7 +1472,7 @@
           "error_code",
           "created_at"
         ],
-        "title": "Job"
+        "title": "Задание OCR"
       },
       "Page": {
         "properties": {
@@ -407,7 +1499,7 @@
           "method",
           "text"
         ],
-        "title": "Page"
+        "title": "Распознанная страница"
       },
       "Revision": {
         "properties": {
@@ -440,7 +1532,7 @@
           "pages",
           "created_at"
         ],
-        "title": "Revision"
+        "title": "Редакция распознанного документа"
       },
       "RevisionInput": {
         "properties": {
@@ -458,7 +1550,7 @@
         "required": [
           "pages"
         ],
-        "title": "RevisionInput"
+        "title": "Данные новой редакции"
       },
       "ValidationError": {
         "properties": {
@@ -494,5 +1586,31 @@
         "title": "ValidationError"
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "Задания",
+      "description": "Создание и просмотр заданий распознавания."
+    },
+    {
+      "name": "Документы",
+      "description": "Карточки документов и их история версий."
+    },
+    {
+      "name": "Версии документов",
+      "description": "Загрузка, получение и удаление версий документа."
+    },
+    {
+      "name": "Результаты",
+      "description": "Страницы и исходные файлы обработанных документов."
+    },
+    {
+      "name": "Редакции",
+      "description": "Создание и получение исправленных текстов."
+    },
+    {
+      "name": "Поиск",
+      "description": "Полнотекстовый поиск SQLite FTS5."
+    }
+  ]
 }

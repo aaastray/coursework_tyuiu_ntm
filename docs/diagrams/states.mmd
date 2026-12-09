@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> queued: upload committed
+  queued --> processing: atomic claim / PROCESSING_STARTED
+  processing --> succeeded: pages + FTS + JOB_SUCCEEDED committed
+  processing --> failed: OCR error / JOB_FAILED
+  processing --> queued: stale lease, file exists, attempts remain / JOB_RECOVERED + JOB_RETRY
+  processing --> failed: missing source or attempts exhausted / JOB_RECOVERED
+  succeeded --> [*]
+  failed --> [*]

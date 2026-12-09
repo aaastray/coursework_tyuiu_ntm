@@ -1,0 +1,8 @@
+{
+  "database_path": "var/ocr.sqlite3",
+  "upload_path": "var/uploads",
+  "tessdata_path": "tessdata",
+  "max_attempts": 3,
+  "lease_seconds": 90,
+  "embedded_worker": true
+}

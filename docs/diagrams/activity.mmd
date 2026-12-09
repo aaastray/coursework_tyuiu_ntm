@@ -1,0 +1,12 @@
+flowchart TD
+  A[Клиент выбирает файл и язык] --> B{Размер, сигнатура, формат валидны?}
+  B -- Нет --> X[HTTP 413/415/422]
+  B -- Да --> C[UUID имя; SHA-256; запись upload]
+  C --> D[Транзакция: job queued + FILE_UPLOADED + JOB_QUEUED]
+  D --> E[HTTP 202 + Location]
+  D --> F[Worker атомарно получает queued]
+  F --> G[Обновляет heartbeat; OCR в thread]
+  G --> H{Ошибка?}
+  H -- Да --> I[failed + JOB_FAILED]
+  H -- Нет --> J[Транзакция: страницы + FTS + PAGE_PROCESSED + succeeded]
+  J --> K[GET pages / редакция / поиск]

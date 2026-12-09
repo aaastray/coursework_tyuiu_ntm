@@ -1,0 +1,15 @@
+flowchart LR
+  Browser[HTML / CSS / JS UI]
+  API[FastAPI app.main]
+  Queue[(SQLite jobs)]
+  Worker[app.worker]
+  OCR[ocr.process / tesserocr / PDFium]
+  DB[(SQLite pages, revisions, events, FTS5)]
+  Files[(var/uploads)]
+  Browser -->|REST / polling| API
+  API -->|save before 202| Files
+  API -->|queued + events| Queue
+  Worker -->|atomic claim / heartbeat| Queue
+  Worker --> OCR
+  Worker -->|fenced result transaction| DB
+  API --> DB

@@ -1,0 +1,72 @@
+erDiagram
+    DOCUMENTS ||--o{ DOCUMENT_VERSIONS : contains
+    DOCUMENT_VERSIONS ||--|| JOBS : processed_by
+    JOBS ||--o{ PAGES : contains
+    JOBS ||--o{ REVISIONS : has
+    JOBS ||--o{ JOB_EVENTS : records
+    JOBS ||--o{ PAGE_FTS : indexes
+    SCHEMA_VERSION {
+        INTEGER version
+    }
+    DOCUMENTS {
+        TEXT id PK
+        TEXT name
+        INTEGER next_version_no
+        TEXT created_at
+    }
+    DOCUMENT_VERSIONS {
+        TEXT id PK
+        TEXT document_id FK
+        INTEGER version_no
+        TEXT job_id FK,UK
+        TEXT created_at
+    }
+    JOBS {
+        TEXT id PK
+        TEXT version_id
+        TEXT language
+        TEXT status
+        INTEGER page_count
+        TEXT error_code
+        TEXT source_path
+        TEXT original_filename
+        TEXT file_hash
+        INTEGER file_size
+        INTEGER attempt_count
+        TEXT started_at
+        TEXT finished_at
+        TEXT created_at
+        TEXT updated_at
+        TEXT heartbeat_at
+        TEXT worker_token
+    }
+    PAGES {
+        TEXT job_id PK,FK
+        INTEGER page_no PK
+        TEXT method
+        TEXT text
+    }
+    REVISIONS {
+        TEXT id PK
+        TEXT job_id FK
+        TEXT pages_json
+        TEXT created_at
+    }
+    JOB_EVENTS {
+        INTEGER id PK
+        TEXT job_id FK
+        TEXT event_type
+        TEXT old_status
+        TEXT new_status
+        TEXT level
+        TEXT message
+        TEXT details_json
+        TEXT created_at
+    }
+    PAGE_FTS {
+        TEXT job_id UNINDEXED
+        INTEGER page_no UNINDEXED
+        TEXT source UNINDEXED
+        TEXT revision_id UNINDEXED
+        TEXT text FULLTEXT
+    }

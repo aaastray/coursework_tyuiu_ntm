@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1250" viewBox="0 0 1600 1250">
+<rect width="100%" height="100%" fill="#f5f8fc"/>
+<style>text{font-family:Arial,sans-serif;fill:#172b43}.title{font-size:30px;font-weight:bold}.head{font-size:21px;font-weight:bold;fill:white}.field{font-size:17px}.edge{stroke:#6d8da5;stroke-width:3;fill:none}.label{font-size:15px;fill:#38546d}</style>
+<text x="800" y="55" text-anchor="middle" class="title">ER-модель SQLite OCR-сервиса (схема v3)</text>
+<path d="M490 200 L570 200" class="edge"/>
+<text x="505" y="177" class="label">1 : 0..N</text>
+<path d="M1040 210 L1110 210" class="edge"/>
+<text x="1060" y="187" class="label">1 : 1</text>
+<path d="M1110 365 L1040 500 L270 500 L270 570" class="edge"/>
+<text x="600" y="476" class="label">1 : 0..N</text>
+<path d="M1110 405 L1080 530 L805 530 L805 570" class="edge"/>
+<text x="880" y="507" class="label">1 : 0..N</text>
+<path d="M1330 436 L1330 570" class="edge"/>
+<text x="1340" y="535" class="label">1 : 0..N</text>
+<path d="M270 737 L270 840 L700 840 L700 900" class="edge" stroke-dasharray="7 6"/>
+<text x="480" y="818" class="label">индексация</text>
+<path d="M805 737 L805 900" class="edge" stroke-dasharray="7 6"/>
+<text x="815" y="818" class="label">индексация</text>
+<rect x="50" y="115" width="440" height="196" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M62 115 H478 Q490 115 490 127 V169 H50 V127 Q50 115 62 115" fill="#23638a"/>
+<text x="270.0" y="150" text-anchor="middle" class="head">documents</text>
+<text x="68" y="203" class="field">id TEXT — PK</text>
+<text x="68" y="232" class="field">name TEXT</text>
+<text x="68" y="261" class="field">next_version_no INTEGER CHECK &gt;= 1</text>
+<text x="68" y="290" class="field">created_at TEXT</text>
+<rect x="570" y="105" width="470" height="254" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M582 105 H1028 Q1040 105 1040 117 V159 H570 V117 Q570 105 582 105" fill="#23638a"/>
+<text x="805.0" y="140" text-anchor="middle" class="head">document_versions</text>
+<text x="588" y="193" class="field">id TEXT — PK</text>
+<text x="588" y="222" class="field">document_id TEXT — FK → documents.id</text>
+<text x="588" y="251" class="field">version_no INTEGER</text>
+<text x="588" y="280" class="field">job_id TEXT — UNIQUE FK → jobs.id</text>
+<text x="588" y="309" class="field">created_at TEXT</text>
+<text x="588" y="338" class="field">UNIQUE(document_id, version_no)</text>
+<rect x="1110" y="95" width="440" height="341" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M1122 95 H1538 Q1550 95 1550 107 V149 H1110 V107 Q1110 95 1122 95" fill="#23638a"/>
+<text x="1330.0" y="130" text-anchor="middle" class="head">jobs</text>
+<text x="1128" y="183" class="field">id TEXT — PK</text>
+<text x="1128" y="212" class="field">version_id TEXT, language TEXT, status TEXT</text>
+<text x="1128" y="241" class="field">page_count INTEGER, error_code TEXT</text>
+<text x="1128" y="270" class="field">source_path TEXT, original_filename TEXT</text>
+<text x="1128" y="299" class="field">file_hash TEXT, file_size INTEGER</text>
+<text x="1128" y="328" class="field">attempt_count INTEGER, worker_token TEXT</text>
+<text x="1128" y="357" class="field">started_at TEXT, finished_at TEXT</text>
+<text x="1128" y="386" class="field">created_at TEXT, updated_at TEXT</text>
+<text x="1128" y="415" class="field">heartbeat_at TEXT</text>
+<rect x="50" y="570" width="440" height="167" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M62 570 H478 Q490 570 490 582 V624 H50 V582 Q50 570 62 570" fill="#23638a"/>
+<text x="270.0" y="605" text-anchor="middle" class="head">pages</text>
+<text x="68" y="658" class="field">job_id TEXT — PK, FK → jobs.id</text>
+<text x="68" y="687" class="field">page_no INTEGER — составной PK</text>
+<text x="68" y="716" class="field">method TEXT, text TEXT</text>
+<rect x="570" y="570" width="470" height="167" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M582 570 H1028 Q1040 570 1040 582 V624 H570 V582 Q570 570 582 570" fill="#23638a"/>
+<text x="805.0" y="605" text-anchor="middle" class="head">revisions</text>
+<text x="588" y="658" class="field">id TEXT — PK</text>
+<text x="588" y="687" class="field">job_id TEXT — FK → jobs.id</text>
+<text x="588" y="716" class="field">pages_json TEXT, created_at TEXT</text>
+<rect x="1110" y="570" width="440" height="196" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M1122 570 H1538 Q1550 570 1550 582 V624 H1110 V582 Q1110 570 1122 570" fill="#23638a"/>
+<text x="1330.0" y="605" text-anchor="middle" class="head">job_events</text>
+<text x="1128" y="658" class="field">id INTEGER — PK</text>
+<text x="1128" y="687" class="field">job_id TEXT — FK → jobs.id</text>
+<text x="1128" y="716" class="field">event_type, old_status, new_status, level</text>
+<text x="1128" y="745" class="field">message, details_json, created_at — TEXT</text>
+<rect x="570" y="900" width="470" height="138" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M582 900 H1028 Q1040 900 1040 912 V954 H570 V912 Q570 900 582 900" fill="#23638a"/>
+<text x="805.0" y="935" text-anchor="middle" class="head">page_fts (FTS5)</text>
+<text x="588" y="988" class="field">job_id, page_no, source, revision_id — UNINDEXED</text>
+<text x="588" y="1017" class="field">text — полнотекстовый индекс (unicode61)</text>
+<rect x="1110" y="920" width="440" height="109" rx="12" fill="white" stroke="#23638a" stroke-width="3"/>
+<path d="M1122 920 H1538 Q1550 920 1550 932 V974 H1110 V932 Q1110 920 1122 920" fill="#23638a"/>
+<text x="1330.0" y="955" text-anchor="middle" class="head">schema_version</text>
+<text x="1128" y="1008" class="field">version INTEGER</text>
+<text x="50" y="1205" class="label">Нумерация хранится в documents.next_version_no; удалённые номера не используются снова.</text>
+</svg>

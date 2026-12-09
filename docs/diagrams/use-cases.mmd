@@ -1,0 +1,11 @@
+flowchart LR
+  Operator[Оператор]
+  Reviewer[Проверяющий]
+  Consumer[Система-потребитель]
+  Operator --> Upload((UC-01 Загрузить документ))
+  Operator --> Status((UC-02 Отслеживать задание))
+  Reviewer --> Pages((UC-03 Просмотреть страницы))
+  Reviewer --> Revise((UC-04 Исправить текст))
+  Reviewer --> History((Просмотреть редакции и события))
+  Consumer --> Revision((UC-05 Прочитать редакцию))
+  Operator --> Search((Искать распознанный текст))

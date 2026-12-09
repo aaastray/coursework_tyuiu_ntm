@@ -1,0 +1,23 @@
+sequenceDiagram
+  actor Client
+  participant API as FastAPI
+  participant FS as Upload storage
+  participant DB as SQLite
+  participant W as Worker
+  participant OCR as OCR thread
+  Client->>API: POST /jobs multipart
+  API->>FS: write temp, fsync, rename UUID file
+  API->>DB: INSERT job queued + upload/queue events
+  DB-->>API: commit
+  API-->>Client: 202 + job UUID + Location
+  W->>DB: atomic claim, processing + event
+  loop while OCR runs
+    W->>DB: heartbeat(token)
+  end
+  W->>OCR: process(source bytes)
+  OCR-->>W: pages and timing metadata
+  W->>DB: fenced transaction: pages + FTS + events + succeeded
+  Client->>API: GET /jobs/{id}
+  API->>DB: read current status
+  DB-->>API: succeeded
+  API-->>Client: status + page links
